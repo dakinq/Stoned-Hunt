@@ -1,0 +1,639 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Nachbar Tracker</title>
+  <meta name="description" content="Erfasse Muster im Alltag" />
+  <meta name="theme-color" content="#1a1d2e" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="Tracker" />
+  <link rel="manifest" href="manifest.json" />
+  <link rel="apple-touch-icon" href="icon-192.png" />
+  <style>
+    @import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600&family=JetBrains+Mono:wght@400;500&display=swap');
+
+    :root {
+      --bg:        #1a1d2e;
+      --surface:   #22263a;
+      --border:    #2e3350;
+      --accent:    #f5c542;
+      --accent-dim:#b8922f;
+      --text:      #e8eaf2;
+      --muted:     #7a7f9a;
+      --danger:    #e05c5c;
+      --radius:    14px;
+    }
+
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    html, body {
+      height: 100%;
+      background: var(--bg);
+      color: var(--text);
+      font-family: 'Inter', sans-serif;
+      -webkit-tap-highlight-color: transparent;
+      overscroll-behavior: none;
+    }
+
+    body {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      min-height: 100dvh;
+      padding: 0 16px 40px;
+    }
+
+    /* ── Header ── */
+    header {
+      width: 100%;
+      max-width: 480px;
+      padding: 52px 0 24px;
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+
+    header h1 {
+      font-size: 1.1rem;
+      font-weight: 500;
+      letter-spacing: .06em;
+      text-transform: uppercase;
+      color: var(--muted);
+    }
+
+    header .subtitle {
+      font-size: .78rem;
+      color: var(--muted);
+      opacity: .6;
+    }
+
+    /* ── Big Button ── */
+    .btn-log {
+      width: 100%;
+      max-width: 480px;
+      aspect-ratio: 1 / .55;
+      background: var(--surface);
+      border: 2px solid var(--border);
+      border-radius: var(--radius);
+      cursor: pointer;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 12px;
+      transition: border-color .15s, transform .1s, box-shadow .15s;
+      position: relative;
+      overflow: hidden;
+      -webkit-user-select: none;
+      user-select: none;
+    }
+
+    .btn-log::before {
+      content: '';
+      position: absolute;
+      inset: 0;
+      background: radial-gradient(circle at 50% 60%, rgba(245,197,66,.07) 0%, transparent 70%);
+      pointer-events: none;
+    }
+
+    .btn-log:active {
+      transform: scale(.975);
+      border-color: var(--accent);
+      box-shadow: 0 0 32px rgba(245,197,66,.18);
+    }
+
+    .btn-log .icon {
+      font-size: 3rem;
+      line-height: 1;
+      filter: drop-shadow(0 0 8px rgba(245,197,66,.3));
+    }
+
+    .btn-log .label {
+      font-size: 1rem;
+      font-weight: 500;
+      color: var(--text);
+      letter-spacing: .04em;
+    }
+
+    .btn-log .sublabel {
+      font-size: .75rem;
+      color: var(--muted);
+    }
+
+    /* Flash animation on log */
+    @keyframes flash {
+      0%   { border-color: var(--accent); box-shadow: 0 0 48px rgba(245,197,66,.45); }
+      100% { border-color: var(--border); box-shadow: none; }
+    }
+    .btn-log.flashed { animation: flash .6s ease-out forwards; }
+
+    /* ── Stats strip ── */
+    .stats {
+      width: 100%;
+      max-width: 480px;
+      display: grid;
+      grid-template-columns: 1fr 1fr 1fr;
+      gap: 10px;
+      margin-top: 14px;
+    }
+
+    .stat-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 12px 10px;
+      text-align: center;
+    }
+
+    .stat-card .val {
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 1.4rem;
+      font-weight: 500;
+      color: var(--accent);
+    }
+
+    .stat-card .key {
+      font-size: .65rem;
+      text-transform: uppercase;
+      letter-spacing: .07em;
+      color: var(--muted);
+      margin-top: 2px;
+    }
+
+    /* ── Section header ── */
+    .section-header {
+      width: 100%;
+      max-width: 480px;
+      display: flex;
+      justify-content: space-between;
+      align-items: baseline;
+      margin-top: 28px;
+      margin-bottom: 10px;
+    }
+
+    .section-header h2 {
+      font-size: .7rem;
+      text-transform: uppercase;
+      letter-spacing: .1em;
+      color: var(--muted);
+    }
+
+    /* View toggle */
+    .view-toggle {
+      display: flex;
+      gap: 6px;
+    }
+
+    .view-toggle button {
+      background: none;
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      color: var(--muted);
+      font-size: .65rem;
+      padding: 3px 8px;
+      cursor: pointer;
+      font-family: inherit;
+      transition: border-color .15s, color .15s;
+    }
+
+    .view-toggle button.active {
+      border-color: var(--accent);
+      color: var(--accent);
+    }
+
+    /* ── Log list ── */
+    .log-list {
+      width: 100%;
+      max-width: 480px;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+
+    .log-item {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 12px 16px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      animation: slidein .2s ease-out;
+    }
+
+    @keyframes slidein {
+      from { opacity: 0; transform: translateY(-6px); }
+      to   { opacity: 1; transform: translateY(0); }
+    }
+
+    .log-item .time-col {
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+    }
+
+    .log-item .time {
+      font-family: 'JetBrains Mono', monospace;
+      font-size: .95rem;
+      color: var(--text);
+    }
+
+    .log-item .date {
+      font-size: .7rem;
+      color: var(--muted);
+    }
+
+    .log-item .day-badge {
+      font-size: .65rem;
+      padding: 2px 7px;
+      border-radius: 4px;
+      background: rgba(245,197,66,.1);
+      color: var(--accent-dim);
+      border: 1px solid rgba(245,197,66,.2);
+    }
+
+    .log-item .del-btn {
+      background: none;
+      border: none;
+      cursor: pointer;
+      color: var(--border);
+      font-size: 1.1rem;
+      padding: 4px;
+      border-radius: 6px;
+      transition: color .15s;
+      line-height: 1;
+    }
+
+    .log-item .del-btn:hover { color: var(--danger); }
+
+    /* ── Pattern view ── */
+    .pattern-grid {
+      width: 100%;
+      max-width: 480px;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    .pattern-row {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 12px 16px;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    .pattern-row .day-label {
+      font-size: .7rem;
+      text-transform: uppercase;
+      letter-spacing: .08em;
+      color: var(--muted);
+      font-weight: 500;
+    }
+
+    .timeline {
+      position: relative;
+      height: 24px;
+      background: rgba(255,255,255,.04);
+      border-radius: 4px;
+      overflow: hidden;
+    }
+
+    .timeline-pip {
+      position: absolute;
+      top: 2px;
+      width: 6px;
+      height: 20px;
+      background: var(--accent);
+      border-radius: 3px;
+      transform: translateX(-50%);
+      opacity: .85;
+    }
+
+    .timeline-axis {
+      position: absolute;
+      bottom: 0;
+      left: 0; right: 0;
+      display: flex;
+      justify-content: space-between;
+      padding: 0 0 1px;
+      pointer-events: none;
+    }
+
+    .timeline-axis span {
+      font-size: .5rem;
+      color: var(--muted);
+      opacity: .5;
+    }
+
+    /* ── Empty state ── */
+    .empty {
+      width: 100%;
+      max-width: 480px;
+      text-align: center;
+      padding: 32px 0;
+      color: var(--muted);
+      font-size: .85rem;
+      opacity: .6;
+    }
+
+    /* ── Install banner ── */
+    #install-banner {
+      position: fixed;
+      bottom: 20px;
+      left: 50%;
+      transform: translateX(-50%);
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 12px 16px;
+      display: none;
+      align-items: center;
+      gap: 12px;
+      max-width: 360px;
+      width: calc(100% - 32px);
+      box-shadow: 0 8px 32px rgba(0,0,0,.4);
+      z-index: 100;
+    }
+
+    #install-banner.visible { display: flex; }
+
+    #install-banner p { font-size: .82rem; color: var(--muted); flex: 1; }
+
+    #install-banner button {
+      background: var(--accent);
+      color: #111;
+      border: none;
+      border-radius: 8px;
+      padding: 7px 14px;
+      font-size: .8rem;
+      font-weight: 600;
+      cursor: pointer;
+      white-space: nowrap;
+      font-family: inherit;
+    }
+
+    #install-banner .close-btn {
+      background: none;
+      color: var(--muted);
+      padding: 4px;
+      font-size: 1rem;
+    }
+
+    /* scrollbar */
+    ::-webkit-scrollbar { width: 4px; }
+    ::-webkit-scrollbar-track { background: transparent; }
+    ::-webkit-scrollbar-thumb { background: var(--border); border-radius: 2px; }
+  </style>
+</head>
+<body>
+
+  <header>
+    <h1>Nachbar Tracker</h1>
+    <p class="subtitle">Lokale Daten · kein Server · kein Cloud</p>
+  </header>
+
+  <!-- Big tap button -->
+  <button class="btn-log" id="logBtn" aria-label="Ereignis jetzt erfassen">
+    <span class="icon">🌿</span>
+    <span class="label">Jetzt erfassen</span>
+    <span class="sublabel" id="currentTime">--:--</span>
+  </button>
+
+  <!-- Stats -->
+  <div class="stats">
+    <div class="stat-card">
+      <div class="val" id="statTotal">0</div>
+      <div class="key">Total</div>
+    </div>
+    <div class="stat-card">
+      <div class="val" id="statToday">0</div>
+      <div class="key">Heute</div>
+    </div>
+    <div class="stat-card">
+      <div class="val" id="statPeak">—</div>
+      <div class="key">Häufig</div>
+    </div>
+  </div>
+
+  <!-- Log / Pattern toggle -->
+  <div class="section-header">
+    <h2>Verlauf</h2>
+    <div class="view-toggle">
+      <button id="viewLog" class="active" onclick="setView('log')">Liste</button>
+      <button id="viewPattern" onclick="setView('pattern')">Muster</button>
+    </div>
+  </div>
+
+  <div class="log-list" id="logList"></div>
+  <div class="pattern-grid" id="patternGrid" style="display:none"></div>
+
+  <!-- PWA install prompt -->
+  <div id="install-banner">
+    <p>Zum Homescreen hinzufügen für schnellen Zugriff</p>
+    <button id="installBtn">Installieren</button>
+    <button class="close-btn" id="closeBanner">✕</button>
+  </div>
+
+  <script>
+    // ── Storage ──────────────────────────────────────────────
+    const STORAGE_KEY = 'nachbar_events_v1';
+
+    function loadEvents() {
+      try { return JSON.parse(localStorage.getItem(STORAGE_KEY)) || []; }
+      catch { return []; }
+    }
+
+    function saveEvents(events) {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(events));
+    }
+
+    // ── State ─────────────────────────────────────────────────
+    let events = loadEvents();
+    let currentView = 'log';
+
+    // ── Live clock ────────────────────────────────────────────
+    function updateClock() {
+      const now = new Date();
+      document.getElementById('currentTime').textContent =
+        now.toLocaleTimeString('de-CH', { hour: '2-digit', minute: '2-digit', second: '2-digit' });
+    }
+    updateClock();
+    setInterval(updateClock, 1000);
+
+    // ── Log event ─────────────────────────────────────────────
+    document.getElementById('logBtn').addEventListener('click', () => {
+      const now = new Date();
+      const event = { id: Date.now(), ts: now.toISOString() };
+      events.unshift(event);
+      saveEvents(events);
+      renderAll();
+
+      const btn = document.getElementById('logBtn');
+      btn.classList.remove('flashed');
+      void btn.offsetWidth; // reflow to restart animation
+      btn.classList.add('flashed');
+
+      // haptic if available
+      if (navigator.vibrate) navigator.vibrate(40);
+    });
+
+    // ── Helpers ───────────────────────────────────────────────
+    const DAYS = ['So', 'Mo', 'Di', 'Mi', 'Do', 'Fr', 'Sa'];
+
+    function fmtTime(d) {
+      return d.toLocaleTimeString('de-CH', { hour: '2-digit', minute: '2-digit' });
+    }
+
+    function fmtDate(d) {
+      return d.toLocaleDateString('de-CH', { day: '2-digit', month: '2-digit', year: '2-digit' });
+    }
+
+    function isToday(d) {
+      const n = new Date();
+      return d.getFullYear() === n.getFullYear()
+          && d.getMonth()    === n.getMonth()
+          && d.getDate()     === n.getDate();
+    }
+
+    // ── Peak hour calculation ─────────────────────────────────
+    function peakHour() {
+      if (!events.length) return null;
+      const counts = {};
+      events.forEach(e => {
+        const h = new Date(e.ts).getHours();
+        counts[h] = (counts[h] || 0) + 1;
+      });
+      const peak = Object.entries(counts).sort((a,b) => b[1]-a[1])[0];
+      return `${String(peak[0]).padStart(2,'0')}h`;
+    }
+
+    // ── Render stats ──────────────────────────────────────────
+    function renderStats() {
+      const todayCount = events.filter(e => isToday(new Date(e.ts))).length;
+      document.getElementById('statTotal').textContent = events.length;
+      document.getElementById('statToday').textContent = todayCount;
+      document.getElementById('statPeak').textContent  = peakHour() || '—';
+    }
+
+    // ── Render log list ───────────────────────────────────────
+    function renderLog() {
+      const list = document.getElementById('logList');
+      if (!events.length) {
+        list.innerHTML = '<div class="empty">Noch keine Einträge.<br>Tipp auf den Button oben.</div>';
+        return;
+      }
+
+      list.innerHTML = events.map(e => {
+        const d = new Date(e.ts);
+        const dayLabel = isToday(d) ? 'Heute' : DAYS[d.getDay()];
+        return `
+          <div class="log-item" id="item-${e.id}">
+            <div class="time-col">
+              <span class="time">${fmtTime(d)}</span>
+              <span class="date">${fmtDate(d)}</span>
+            </div>
+            <span class="day-badge">${dayLabel}</span>
+            <button class="del-btn" onclick="deleteEvent(${e.id})" aria-label="Löschen">✕</button>
+          </div>`;
+      }).join('');
+    }
+
+    // ── Render pattern view ───────────────────────────────────
+    function renderPattern() {
+      const grid = document.getElementById('patternGrid');
+      if (!events.length) {
+        grid.innerHTML = '<div class="empty">Noch keine Daten für Muster-Analyse.</div>';
+        return;
+      }
+
+      // Group by date string
+      const byDay = {};
+      events.forEach(e => {
+        const d = new Date(e.ts);
+        const key = fmtDate(d);
+        if (!byDay[key]) byDay[key] = { label: key, dayName: DAYS[d.getDay()], times: [] };
+        byDay[key].times.push(d.getHours() + d.getMinutes() / 60);
+      });
+
+      // Show min 6:00 – 24:00 range
+      const MIN_H = 6, MAX_H = 24, RANGE = MAX_H - MIN_H;
+
+      grid.innerHTML = Object.values(byDay).map(day => {
+        const pips = day.times.map(h => {
+          const clamped = Math.min(Math.max(h, MIN_H), MAX_H);
+          const pct = ((clamped - MIN_H) / RANGE) * 100;
+          return `<div class="timeline-pip" style="left:${pct}%" title="${Math.floor(clamped)}:${String(Math.round((clamped%1)*60)).padStart(2,'0')}"></div>`;
+        }).join('');
+
+        return `
+          <div class="pattern-row">
+            <span class="day-label">${day.dayName} · ${day.label} · ${day.times.length}×</span>
+            <div class="timeline">
+              ${pips}
+              <div class="timeline-axis">
+                <span>6h</span><span>9h</span><span>12h</span><span>15h</span><span>18h</span><span>21h</span><span>24h</span>
+              </div>
+            </div>
+          </div>`;
+      }).join('');
+    }
+
+    // ── Delete ────────────────────────────────────────────────
+    function deleteEvent(id) {
+      events = events.filter(e => e.id !== id);
+      saveEvents(events);
+      renderAll();
+    }
+
+    // ── View toggle ───────────────────────────────────────────
+    function setView(v) {
+      currentView = v;
+      document.getElementById('logList').style.display    = v === 'log'     ? 'flex' : 'none';
+      document.getElementById('patternGrid').style.display = v === 'pattern' ? 'flex' : 'none';
+      document.getElementById('viewLog').classList.toggle('active',     v === 'log');
+      document.getElementById('viewPattern').classList.toggle('active', v === 'pattern');
+      renderAll();
+    }
+
+    // ── Render all ────────────────────────────────────────────
+    function renderAll() {
+      renderStats();
+      if (currentView === 'log') renderLog();
+      else renderPattern();
+    }
+
+    renderAll();
+
+    // ── PWA install ───────────────────────────────────────────
+    let deferredPrompt = null;
+
+    window.addEventListener('beforeinstallprompt', e => {
+      e.preventDefault();
+      deferredPrompt = e;
+      document.getElementById('install-banner').classList.add('visible');
+    });
+
+    document.getElementById('installBtn').addEventListener('click', async () => {
+      if (!deferredPrompt) return;
+      deferredPrompt.prompt();
+      const { outcome } = await deferredPrompt.userChoice;
+      deferredPrompt = null;
+      document.getElementById('install-banner').classList.remove('visible');
+    });
+
+    document.getElementById('closeBanner').addEventListener('click', () => {
+      document.getElementById('install-banner').classList.remove('visible');
+    });
+
+    // ── Service Worker ────────────────────────────────────────
+    if ('serviceWorker' in navigator) {
+      navigator.serviceWorker.register('sw.js').catch(console.warn);
+    }
+  </script>
+</body>
+</html>
