@@ -1,8 +1,10 @@
 const CACHE = 'nachbar-tracker-v1';
 const ASSETS = [
-  '/',
-  '/index.html',
-  '/manifest.json'
+  '/Stoned-Hunt/',
+  '/Stoned-Hunt/index.html',
+  '/Stoned-Hunt/manifest.json',
+  '/Stoned-Hunt/icon-192.png',
+  '/Stoned-Hunt/icon-512.png'
 ];
 
 self.addEventListener('install', e => {
